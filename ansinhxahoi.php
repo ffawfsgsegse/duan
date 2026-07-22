@@ -69,7 +69,7 @@ if(isset($_POST['btn-ansinh'])){
     <form action="" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="lat" id="lat">
         <input type="hidden" name="lon" id="lon">
-
+<input type="hidden" name="address" id="address">
         <div class="form-group">
             <label>Lĩnh vực</label>
             <input type="text" value="An sinh xã hội" disabled>
@@ -86,6 +86,10 @@ if(isset($_POST['btn-ansinh'])){
         <div class="form-group" id="div_khac" style="display:none;">
             <label>Vui lòng mô tả cụ thể:</label>
             <textarea name="noi_dung_chi_tiet_khac" placeholder="Nhập nội dung khác..."></textarea>
+        </div>
+ <div class="form-group">
+            <label>Mô tả sự cố</label>
+            <textarea name="description" required placeholder="Nhập chi tiết sự cố..."></textarea>
         </div>
 
         <div class="form-group">
@@ -107,15 +111,24 @@ if(isset($_POST['btn-ansinh'])){
             </div>
         </div>
 
-        <div class="form-group">
-            <label>Mô tả sự cố</label>
-            <textarea name="description" required placeholder="Nhập chi tiết sự cố..."></textarea>
-        </div>
+       
 
-        <div class="form-group">
-            <label>Địa chỉ</label>
-            <input type="text" name="address" required>
-        </div>
+       <div class="form-group">
+    <label>Tỉnh/Thành phố</label>
+    <select id="province" onchange="loadWard()" required>
+        <option value="">-- Chọn Tỉnh/Thành --</option>
+    </select>
+</div>
+<div class="form-group">
+    <label>Phường/Xã</label>
+    <select id="ward" required>
+        <option value="">-- Chọn Phường/Xã --</option>
+    </select>
+</div>
+<div class="form-group">
+    <label>Thôn/Số nhà, tên đường</label>
+    <input type="text" name="address_detail" placeholder="Ví dụ: Thôn 1, số nhà 123..." required>
+</div>
 
         <button type="submit" name="btn-ansinh" class="submit-btn">Gửi phản ánh ngay</button>
     </form>
@@ -145,13 +158,51 @@ if(isset($_POST['btn-ansinh'])){
         loadDanhMuc(3); // Gọi ID 3 cho An sinh xã hội
     };
 
-    // Tự động lấy tọa độ
+   // Lấy tọa độ GPS
     if (navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(pos => {
             document.getElementById('lat').value = pos.coords.latitude;
             document.getElementById('lon').value = pos.coords.longitude;
         });
     }
+    
+    const host = "https://provinces.open-api.vn/api/";
+
+    // 1. Tải danh sách Tỉnh/Thành
+    fetch(host + "?depth=1")
+        .then(res => res.json())
+        .then(data => {
+            let select = document.getElementById('province');
+            data.forEach(p => select.innerHTML += `<option value="${p.code}">${p.name}</option>`);
+        });
+
+    // 2. Tải Phường/Xã trực tiếp từ Tỉnh (lấy huyện đầu tiên của tỉnh đó)
+    function loadWard() {
+        let provinceCode = document.getElementById('province').value;
+        fetch(host + "p/" + provinceCode + "?depth=2")
+            .then(res => res.json())
+            .then(data => {
+                let select = document.getElementById('ward');
+                select.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+                // Lấy toàn bộ xã từ các huyện của tỉnh này
+                data.districts.forEach(d => {
+                    fetch(host + "d/" + d.code + "?depth=2")
+                        .then(res => res.json())
+                        .then(dData => {
+                            dData.wards.forEach(w => select.innerHTML += `<option value="${w.name}">${w.name}</option>`);
+                        });
+                });
+            });
+    }
+
+    // 3. Gộp địa chỉ (Thôn - Xã - Tỉnh)
+    document.querySelector('form').addEventListener('submit', function() {
+        let pName = document.getElementById('province').options[document.getElementById('province').selectedIndex].text;
+        let wName = document.getElementById('ward').value;
+        let detail = document.querySelector('input[name="address_detail"]').value;
+        
+      document.getElementById('address').value =detail + ", " + wName + ", " + pName;
+    });
 </script>
 </body>
 </html>

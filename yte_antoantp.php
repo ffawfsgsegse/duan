@@ -1,0 +1,226 @@
+<?php
+include "connect.php";
+
+if (isset($_POST['btn-yte-antoan'])) {
+    $target_dir = "uploads/";
+    if (!file_exists($target_dir)) {
+        mkdir($target_dir, 0777, true);
+    }
+
+    $allowed_ext = ['jpg', 'jpeg', 'png', 'gif', 'mp4', 'mov', 'avi'];
+    $allowed_mime = ['image/jpeg', 'image/png', 'image/gif', 'video/mp4', 'video/quicktime', 'video/x-msvideo'];
+
+    $file_name = basename($_FILES['hinh_anh']['name'] ?? '');
+    $file_ext = strtolower(pathinfo($file_name, PATHINFO_EXTENSION));
+    $file_mime = isset($_FILES['hinh_anh']['type']) ? $_FILES['hinh_anh']['type'] : '';
+
+    if ($file_name === '' || !in_array($file_ext, $allowed_ext) || (!empty($file_mime) && !in_array($file_mime, $allowed_mime))) {
+        echo "<script>alert('Vui lòng chọn file ảnh/video hợp lệ.');</script>";
+    } else {
+        $safe_name = time() . '_' . preg_replace('/[^A-Za-z0-9._-]/', '_', $file_name);
+        $target_file = $target_dir . $safe_name;
+
+        if (move_uploaded_file($_FILES['hinh_anh']['tmp_name'], $target_file)) {
+            mysqli_query($ketnoi, "INSERT IGNORE INTO linh_vuc (id, ten_linh_vuc) VALUES (7, 'Y tế/An toàn TP')");
+            mysqli_query($ketnoi, "INSERT IGNORE INTO danh_muc (id, ten_danh_muc, linh_vuc_id) VALUES
+                (70, 'Dịch bệnh, ô nhiễm môi trường', 7),
+                (71, 'Vệ sinh an toàn thực phẩm', 7),
+                (72, 'Cảnh báo nguy cơ tai nạn', 7),
+                (73, 'Thiếu trang thiết bị y tế', 7),
+                (74, 'Khác', 7)");
+
+            $mota = trim($_POST['description'] ?? '');
+            $loai = isset($_POST['type']) ? (int)$_POST['type'] : 74;
+            $lat = trim($_POST['lat'] ?? '');
+            $lon = trim($_POST['lon'] ?? '');
+            $diachi = trim($_POST['address'] ?? '');
+            if ($diachi === '' && !empty($_POST['address_detail'])) {
+                $diachi = trim($_POST['address_detail']);
+            }
+            $ten = trim($_POST['ten_nguoi_bao_cao'] ?? '');
+            $sdt = trim($_POST['so_dien_thoai'] ?? '');
+            $noi_dung_khac = !empty($_POST['noi_dung_chi_tiet_khac']) ? trim($_POST['noi_dung_chi_tiet_khac']) : null;
+
+            $sql = "INSERT INTO phan_anh_hien_truong
+            (tieu_de, vi_tri, lat, lon, hinh_anh, danh_muc_id, trang_thai, noi_dung_chi_tiet_khac, ten_nguoi_bao_cao, so_dien_thoai)
+            VALUES (?, ?, ?, ?, ?, ?, 'cho_xac_minh', ?, ?, ?)";
+
+            $stmt = $ketnoi->prepare($sql);
+            $stmt->bind_param("sssssisss", $mota, $diachi, $lat, $lon, $target_file, $loai, $noi_dung_khac, $ten, $sdt);
+
+            if ($stmt->execute()) {
+                echo "<script>alert('Gửi phản ánh Y tế/An toàn TP thành công!'); window.location='demo.php';</script>";
+            } else {
+                echo "<script>alert('Lỗi CSDL: " . $stmt->error . "');</script>";
+            }
+            $stmt->close();
+        } else {
+            echo "<script>alert('Lỗi upload file!');</script>";
+        }
+    }
+}
+?>
+
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>Phản ánh Y tế/An toàn TP</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        :root { --primary: #004a99; --bg: #f4f7f6; --text: #1e293b; --accent: #0f766e; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); padding: 20px; margin: 0; }
+        .container { max-width: 800px; margin: 40px auto; background: white; padding: 40px; border-radius: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
+        .form-group { margin-bottom: 25px; }
+        .upload-zone { border: 2px dashed #cbd5e1; border-radius: 16px; padding: 40px; text-align: center; cursor: pointer; transition: 0.3s; }
+        .upload-zone:hover { border-color: var(--primary); }
+        input, textarea, select { width: 100%; padding: 15px; border: 1px solid #e2e8f0; border-radius: 12px; box-sizing: border-box; }
+        .submit-btn { background: var(--primary); color: white; border: none; padding: 18px; width: 100%; border-radius: 12px; cursor: pointer; font-weight: bold; font-size: 1rem; }
+        .back-btn-wrapper { margin-bottom: 20px; }
+        .btn-back { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; background: #e2e8f0; color: #475569; text-decoration: none; border-radius: 10px; font-weight: 600; font-size: 0.9rem; transition: all 0.2s ease; }
+        .btn-back:hover { background: #cbd5e1; color: #1e293b; transform: translateX(-5px); }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1><i class="fas fa-heart-pulse" style="color: var(--accent);"></i> Phản ánh Y tế/An toàn TP</h1>
+    <form action="" method="POST" enctype="multipart/form-data">
+        <input type="hidden" name="lat" id="lat">
+        <input type="hidden" name="lon" id="lon">
+        <div class="back-btn-wrapper">
+            <a href="demo.php" class="btn-back">
+                <i class="fas fa-arrow-left"></i> Quay lại trang chủ
+            </a>
+        </div>
+
+        <div class="form-group">
+            <label>Lĩnh vực</label>
+            <input type="text" value="Y tế/An toàn TP" disabled>
+            <input type="hidden" name="linh_vuc" value="7">
+        </div>
+
+        <div class="form-group">
+            <label>Loại sự cố</label>
+            <select name="type" id="danh_muc" onchange="checkKhac()" required>
+                <option value="70">Dịch bệnh, ô nhiễm môi trường</option>
+                <option value="71">Vệ sinh an toàn thực phẩm</option>
+                <option value="72">Cảnh báo nguy cơ tai nạn</option>
+                <option value="73">Thiếu trang thiết bị y tế</option>
+                <option value="74">Khác</option>
+            </select>
+        </div>
+
+        <div class="form-group" id="div_khac" style="display:none;">
+            <label>Vui lòng mô tả cụ thể:</label>
+            <textarea name="noi_dung_chi_tiet_khac" placeholder="Nhập nội dung khác..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Họ và tên</label>
+            <input type="text" name="ten_nguoi_bao_cao" required placeholder="Nhập tên của bạn...">
+        </div>
+
+        <div class="form-group">
+            <label>Số điện thoại</label>
+            <input type="tel" name="so_dien_thoai" required placeholder="Nhập số điện thoại...">
+        </div>
+
+        <div class="form-group">
+            <label>Hình ảnh/Video</label>
+            <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
+                <i class="fas fa-cloud-upload-alt" style="font-size: 2rem; color: var(--primary);"></i>
+                <p>Nhấn để chọn ảnh hoặc video</p>
+                <input type="file" name="hinh_anh" id="fileInput" style="display: none;" accept="image/*,video/*" required>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>Mô tả sự cố</label>
+            <textarea name="description" required placeholder="Nhập chi tiết sự cố..."></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>Tỉnh/Thành phố</label>
+            <select id="province" onchange="loadWard()">
+                <option value="">-- Chọn Tỉnh/Thành --</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Xã/Phường</label>
+            <select id="ward">
+                <option value="">-- Chọn Xã/Phường --</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Địa chỉ chi tiết</label>
+            <input type="text" name="address_detail" placeholder="Ví dụ: số nhà, tên đường, thôn, xã...">
+        </div>
+
+        <input type="hidden" name="address" id="full_address">
+
+        <button type="submit" name="btn-yte-antoan" class="submit-btn">Gửi phản ánh ngay</button>
+    </form>
+</div>
+
+<script>
+    function checkKhac() {
+        var select = document.getElementById("danh_muc");
+        var divKhac = document.getElementById("div_khac");
+        if (select.options[select.selectedIndex].text.includes("Khác")) {
+            divKhac.style.display = "block";
+        } else {
+            divKhac.style.display = "none";
+        }
+    }
+
+    if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(pos => {
+            document.getElementById('lat').value = pos.coords.latitude;
+            document.getElementById('lon').value = pos.coords.longitude;
+        });
+    }
+
+    const host = "https://provinces.open-api.vn/api/";
+
+    fetch(host + "?depth=1")
+        .then(res => res.json())
+        .then(data => {
+            let select = document.getElementById('province');
+            data.forEach(p => select.innerHTML += `<option value="${p.code}">${p.name}</option>`);
+        });
+
+    function loadWard() {
+        let provinceCode = document.getElementById('province').value;
+        let select = document.getElementById('ward');
+        if (!provinceCode) {
+            select.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+            return;
+        }
+
+        fetch(host + 'p/' + provinceCode + '?depth=2')
+            .then(res => res.json())
+            .then(data => {
+                select.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+                data.districts.forEach(d => {
+                    fetch(host + 'd/' + d.code + '?depth=2')
+                        .then(res => res.json())
+                        .then(dData => {
+                            dData.wards.forEach(w => select.innerHTML += `<option value="${w.name}">${w.name}</option>`);
+                        });
+                });
+            });
+    }
+
+    document.querySelector('form').addEventListener('submit', function() {
+        let provinceSelect = document.getElementById('province');
+        let provinceName = provinceSelect.value ? provinceSelect.options[provinceSelect.selectedIndex].text : '';
+        let wardName = document.getElementById('ward').value;
+        let detail = document.querySelector('input[name="address_detail"]').value.trim();
+        let fullAddress = [detail, wardName, provinceName].filter(Boolean).join(', ');
+        document.getElementById('full_address').value = fullAddress;
+    });
+</script>
+</body>
+</html>

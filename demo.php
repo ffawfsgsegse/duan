@@ -107,13 +107,13 @@
     <h2 style="text-align: center;">Tiếp nhận phản ánh hiện trường</h2>
     <div class="filter-bar">
         <a href="moitruong.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Môi trường</a>
-        <button class="filter-btn"><i class="fas fa-users"></i> Trật tự công cộng</button>
+        <a href="pccc&cuunan.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Trật tự công cộng</a>
         <a href="ansinhxahoi.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> An sinh xã hội</a>
-        <button class="filter-btn"><i class="fas fa-fire-extinguisher"></i> PCCC & Cứu nạn</button>
-        <button class="filter-btn"><i class="fas fa-fire-extinguisher"></i> An toàn hạ tầng</button>
-        <button class="filter-btn"><i class="fas fa-fire-extinguisher"></i> Trật tự đô thị</button>
-        <button class="filter-btn"><i class="fas fa-heart"></i> Sự cố kỹ thuật</button>
-        <button class="filter-btn"><i class="fas fa-heart"></i> Y tế/An toàn TP</button>
+        <a href="pccc&cuunan.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> PCCC & Cứu nạn</a>
+        <a href="antoanhatang.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> An toàn hạ tầng</a>
+        <a href="trattudothi.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Trật tự đô thị</a>
+        <a href="sucokythuat.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Sự cố kỹ thuật</a>
+        <a href="yte_antoantp.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Y tế / An toàn TP</a>        
     </div>
 
     <main class="container-reflect">
@@ -132,7 +132,7 @@
         <div class="side-widgets">
             <div class="widget ai-widget">
                 <div><h3>Trợ lý AI</h3><p style="font-size: 0.9rem; opacity: 0.9;">Giải đáp thủ tục 24/7</p></div>
-                <button class="btn-widget">Bắt đầu hỏi <i class="fas fa-arrow-right"></i></button>
+                <button class="btn-widget" onclick="if(window.AIChatbot) AIChatbot.toggleChat(true);">Bắt đầu hỏi <i class="fas fa-arrow-right"></i></button>
             </div>
         </div>
     </div>
@@ -155,6 +155,7 @@
     <script src="dinhdanh.js"></script>
     <script src="vigiayto.js"></script>
     <script src="coquan.js"></script>
+    <script src="chatbot.js"></script>
 <script>
     const serviceGroups = [
     {
