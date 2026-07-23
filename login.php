@@ -1,3 +1,38 @@
+<?php
+session_start();
+include "connect.php"; // Nhúng kết nối CSDL[cite: 3]
+
+$error = ""; 
+
+if ($_SERVER['REQUEST_METHOD'] == 'POST') {
+    $username = trim($_POST['username']);
+    $password = trim($_POST['password']);
+
+    $stmt = $ketnoi->prepare("SELECT id, password, vai_tro, ho_ten FROM tai_khoan WHERE username = ?");
+    $stmt->bind_param("s", $username);
+    $stmt->execute();
+    $result = $stmt->get_result();
+
+    // KIỂM TRA XEM TÀI KHOẢN CÓ TỒN TẠI KHÔNG TRƯỚC KHI DÙNG $row
+    if ($row = $result->fetch_assoc()) {
+        // Kiểm tra mật khẩu
+        if ($password === $row['password']) { 
+            $_SESSION['user_id'] = $row['id'];
+            $_SESSION['ho_ten'] = $row['ho_ten'];
+            $_SESSION['vai_tro'] = $row['vai_tro'];
+
+            // TẤT CẢ CÁC VAI TRÒ ĐỀU ĐIỀU HƯỚNG CHUNG VỀ demo.php
+            header("Location: demo.php");
+            exit();
+        } else {
+            $error = "Mật khẩu không chính xác!";
+        }
+    } else {
+        $error = "Tên đăng nhập không tồn tại!";
+    }
+    $stmt->close();
+}
+?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -23,7 +58,7 @@
             box-shadow: 0 10px 25px rgba(0,0,0,0.1);
             width: 100%;
             max-width: 420px;
-            border-top: 5px solid #005bb5; /* Nhấn mạnh màu thương hiệu */
+            border-top: 5px solid #005bb5;
         }
 
         .header { text-align: center; margin-bottom: 30px; }
@@ -52,6 +87,17 @@
         .footer-links a { color: #005bb5; text-decoration: none; }
         
         .divider { text-align: center; margin: 20px 0; color: #888; font-size: 12px; }
+        
+        .alert-error {
+            background-color: #f8d7da;
+            color: #721c24;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            text-align: center;
+            border: 1px solid #f5c6cb;
+        }
     </style>
 </head>
 <body>
@@ -62,14 +108,18 @@
         <p>Cổng Dịch vụ công Quốc gia</p>
     </div>
     
-    <form>
+    <?php if (!empty($error)): ?>
+        <div class="alert-error"><?= htmlspecialchars($error); ?></div>
+    <?php endif; ?>
+
+    <form action="" method="POST">
         <div class="form-group">
             <label>Tên đăng nhập (Số CCCD/Định danh)</label>
-            <input type="text" placeholder="Nhập số CCCD của bạn" required>
+            <input type="text" name="username" placeholder="Nhập số CCCD của bạn" required>
         </div>
         <div class="form-group">
             <label>Mật khẩu</label>
-            <input type="password" placeholder="Nhập mật khẩu" required>
+            <input type="password" name="password" placeholder="Nhập mật khẩu" required>
         </div>
         <button type="submit" class="btn-login">ĐĂNG NHẬP</button>
     </form>
@@ -77,12 +127,12 @@
     <div class="divider">Hoặc đăng nhập với</div>
     
     <div style="text-align: center;">
-        <button style="width: 100%; padding: 10px; background: #28a745; color: white; border: none; border-radius: 6px;">VNeID</button>
+        <button type="button" style="width: 100%; padding: 10px; background: #28a745; color: white; border: none; border-radius: 6px; cursor: pointer;">VNeID</button>
     </div>
 
     <div class="footer-links">
         <a href="#">Quên mật khẩu?</a>
-        <a href="#">Đăng ký tài khoản</a>
+        <a href="register.php">Đăng ký tài khoản</a>
     </div>
 </div>
 

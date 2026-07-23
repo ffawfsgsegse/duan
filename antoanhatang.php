@@ -1,5 +1,13 @@
 <?php
-include "connect.php";
+// 1. Khởi động session để quản lý tài khoản đăng nhập
+session_start();
+include "connect.php"; // Kết nối CSDL[cite: 3, 7]
+
+// Kiểm tra đăng nhập trước khi cho phép gửi phản ánh
+if (!isset($_SESSION['user_id'])) {
+    echo "<script>alert('Vui lòng đăng nhập trước khi gửi phản ánh!'); window.location='login.php';</script>";
+    exit();
+}
 
 if (isset($_POST['btn-antoanhatang'])) {
     $target_dir = "uploads/";
@@ -21,6 +29,7 @@ if (isset($_POST['btn-antoanhatang'])) {
         $target_file = $target_dir . $safe_name;
 
         if (move_uploaded_file($_FILES['hinh_anh']['tmp_name'], $target_file)) {
+            // Đảm bảo dữ liệu danh mục sẵn sàng
             mysqli_query($ketnoi, "INSERT IGNORE INTO linh_vuc (id, ten_linh_vuc) VALUES (5, 'An toàn hạ tầng')");
             mysqli_query($ketnoi, "INSERT IGNORE INTO danh_muc (id, ten_danh_muc, linh_vuc_id) VALUES
                 (80, 'Đường hỏng, nứt, sụp', 5),
@@ -28,6 +37,9 @@ if (isset($_POST['btn-antoanhatang'])) {
                 (82, 'Đèn chiếu sáng hỏng', 5),
                 (83, 'Cống thoát nước bị tắc/đầy', 5),
                 (84, 'Khác', 5)");
+
+            // Lấy ID tài khoản từ session
+            $tai_khoan_id = $_SESSION['user_id'];
 
             $mota = trim($_POST['description'] ?? '');
             $loai = isset($_POST['type']) ? (int)$_POST['type'] : 84;
@@ -41,12 +53,17 @@ if (isset($_POST['btn-antoanhatang'])) {
             $sdt = trim($_POST['so_dien_thoai'] ?? '');
             $noi_dung_khac = !empty($_POST['noi_dung_chi_tiet_khac']) ? trim($_POST['noi_dung_chi_tiet_khac']) : null;
 
+            // Lấy riêng tên Tỉnh và Xã để phục vụ tính năng Thống kê
+            $tinh = isset($_POST['tinh_name']) ? trim($_POST['tinh_name']) : '';
+            $xa = isset($_POST['xa_name']) ? trim($_POST['xa_name']) : '';
+
+            // Câu lệnh SQL thêm phản ánh có kèm tai_khoan_id, tinh, xa
             $sql = "INSERT INTO phan_anh_hien_truong
-            (tieu_de, vi_tri, lat, lon, hinh_anh, danh_muc_id, trang_thai, noi_dung_chi_tiet_khac, ten_nguoi_bao_cao, so_dien_thoai)
-            VALUES (?, ?, ?, ?, ?, ?, 'cho_xac_minh', ?, ?, ?)";
+            (tai_khoan_id, tieu_de, vi_tri, lat, lon, hinh_anh, danh_muc_id, trang_thai, noi_dung_chi_tiet_khac, ten_nguoi_bao_cao, so_dien_thoai, tinh, xa)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'cho_xac_minh', ?, ?, ?, ?, ?)";
 
             $stmt = $ketnoi->prepare($sql);
-            $stmt->bind_param("sssssisss", $mota, $diachi, $lat, $lon, $target_file, $loai, $noi_dung_khac, $ten, $sdt);
+            $stmt->bind_param("isssssisssss", $tai_khoan_id, $mota, $diachi, $lat, $lon, $target_file, $loai, $noi_dung_khac, $ten, $sdt, $tinh, $xa);
 
             if ($stmt->execute()) {
                 echo "<script>alert('Gửi phản ánh An toàn hạ tầng thành công!'); window.location='demo.php';</script>";
@@ -87,6 +104,11 @@ if (isset($_POST['btn-antoanhatang'])) {
     <form action="" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="lat" id="lat">
         <input type="hidden" name="lon" id="lon">
+        
+        <!-- Input ẩn chứa tên Tỉnh và Xã để truyền sang PHP -->
+        <input type="hidden" name="tinh_name" id="tinh_name">
+        <input type="hidden" name="xa_name" id="xa_name">
+
         <div class="back-btn-wrapper">
             <a href="demo.php" class="btn-back">
                 <i class="fas fa-arrow-left"></i> Quay lại trang chủ
@@ -117,7 +139,7 @@ if (isset($_POST['btn-antoanhatang'])) {
 
         <div class="form-group">
             <label>Họ và tên</label>
-            <input type="text" name="ten_nguoi_bao_cao" required placeholder="Nhập tên của bạn...">
+            <input type="text" name="ten_nguoi_bao_cao" required placeholder="Nhập tên của bạn..." value="<?= htmlspecialchars($_SESSION['ho_ten'] ?? '') ?>">
         </div>
 
         <div class="form-group">
@@ -141,21 +163,21 @@ if (isset($_POST['btn-antoanhatang'])) {
 
         <div class="form-group">
             <label>Tỉnh/Thành phố</label>
-            <select id="province" onchange="loadWard()">
+            <select id="province" onchange="loadWard()" required>
                 <option value="">-- Chọn Tỉnh/Thành --</option>
             </select>
         </div>
 
         <div class="form-group">
             <label>Xã/Phường</label>
-            <select id="ward">
+            <select id="ward" required>
                 <option value="">-- Chọn Xã/Phường --</option>
             </select>
         </div>
 
         <div class="form-group">
             <label>Địa chỉ chi tiết</label>
-            <input type="text" name="address_detail" placeholder="Ví dụ: số nhà, tên đường, thôn, xã...">
+            <input type="text" name="address_detail" placeholder="Ví dụ: số nhà, tên đường, thôn, xã..." required>
         </div>
 
         <input type="hidden" name="address" id="full_address">
@@ -218,8 +240,13 @@ if (isset($_POST['btn-antoanhatang'])) {
         let provinceName = provinceSelect.value ? provinceSelect.options[provinceSelect.selectedIndex].text : '';
         let wardName = document.getElementById('ward').value;
         let detail = document.querySelector('input[name="address_detail"]').value.trim();
+        
         let fullAddress = [detail, wardName, provinceName].filter(Boolean).join(', ');
         document.getElementById('full_address').value = fullAddress;
+        
+        // Gán giá trị vào các input ẩn để lưu vào CSDL
+        document.getElementById('tinh_name').value = provinceName;
+        document.getElementById('xa_name').value = wardName;
     });
 </script>
 </body>

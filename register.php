@@ -1,42 +1,64 @@
 <?php
-    include "connect.php";
+include "connect.php"; // Nhúng file kết nối CSDL
 
-    // biến chứa lỗi
-        $error="";
-        $error_hovaten="";
+$error = "";
+$error_hovaten = "";
+$thanh_cong = "";
 
-    if(isset($_POST['btn-register'])){
-        // echo " ok";
-
-        // gọi các biến ra để validate
-            $hovaten= $_POST['hoten'];
-            $cccd=$_POST['socccd'];
-            $date=$_POST['ngaysinh'];
-            $email =$_POST['email'];
-            $pass=$_POST['pass'];
-            $re_pass = $_POST['re-pass'];
-        
-        // validate
-        if(empty($hovaten)||empty($cccd)||empty($date)||empty($email)||empty($pass)||empty($re_pass)){
-            $error=" Không được để trống";
-            if(strlen($hovaten) < 8){
-                $error_hovaten=" Tài khoản phải lớn hơn 8 kí tự";
-            }
-            
-        }
-
-
-
-
-
-
-
-    }
+if (isset($_POST['btn-register'])) {
+    // Lấy dữ liệu từ form
+    $hovaten   = trim($_POST['hoten']);
+    $cccd      = trim($_POST['socccd']);
+    $date      = trim($_POST['ngaysinh']);
+    $email     = trim($_POST['email']);
+    $pass      = $_POST['pass'];
+    $re_pass   = $_POST['re-pass'];
     
+    // 1. Validate dữ liệu không được để trống
+    if (empty($hovaten) || empty($cccd) || empty($date) || empty($email) || empty($pass) || empty($re_pass)) {
+        $error = "Vui lòng không để trống các trường thông tin!";
+    } 
+    // 2. Kiểm tra mật khẩu khớp nhau
+    elseif ($pass !== $re_pass) {
+        $error = "Mật khẩu nhập lại không khớp!";
+    }
+    // 3. Kiểm tra độ dài mật khẩu (tối thiểu 8 ký tự như placeholder)
+    elseif (strlen($pass) < 8) {
+        $error = "Mật khẩu phải có ít nhất 8 ký tự!";
+    } else {
+        // Kiểm tra xem số CCCD (username) hoặc Email đã tồn tại trong database chưa
+        $stmt_check = $ketnoi->prepare("SELECT id FROM tai_khoan WHERE username = ? OR email = ?");
+        $stmt_check->bind_param("ss", $cccd, $email);
+        $stmt_check->execute();
+        $stmt_check->store_result();
 
+        if ($stmt_check->num_rows > 0) {
+            $error = "Số CCCD/Định danh hoặc Email này đã được đăng ký!";
+        } else {
+            // Mã hóa mật khẩu để bảo mật trước khi lưu vào CSDL
+            $hashed_password = password_hash($pass, PASSWORD_DEFAULT);
+            
+            // Mặc định vai trò đăng ký từ form là 'dan' (người dân)
+            $vai_tro = 'dan'; 
 
+            // Thực hiện câu lệnh INSERT vào bảng tai_khoan
+            $stmt_insert = $ketnoi->prepare("INSERT INTO tai_khoan (username, password, ho_ten, ngay_sinh, email, vai_tro) VALUES (?, ?, ?, ?, ?, ?)");
+            $stmt_insert->bind_param("ssssss", $cccd, $hashed_password, $hovaten, $date, $email, $vai_tro);
 
-
+            if ($stmt_insert->execute()) {
+                // Tạo đoạn mã JavaScript hiện thông báo và chuyển hướng sang login.php
+                $script_js = "<script>
+                    alert('Đăng ký tài khoản thành công!');
+                    window.location.href = 'login.php';
+                </script>";
+            } else {
+                $error = "Lỗi hệ thống khi đăng ký: " . $ketnoi->error;
+            }
+            $stmt_insert->close();
+        }
+        $stmt_check->close();
+    }
+}
 ?>
 
 <!DOCTYPE html>
@@ -145,7 +167,7 @@
     </form>
 
     <div class="login-link">
-        Đã có tài khoản? <a href="login.html">Đăng nhập ngay</a>
+        Đã có tài khoản? <a href="login.php">Đăng nhập ngay</a>
     </div>
 </div>
 

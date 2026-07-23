@@ -1,3 +1,25 @@
+<?php
+session_start();
+include "connect.php"; // Nhúng kết nối cơ sở dữ liệu[cite: 13]
+
+// 1. KIỂM TRA ĐĂNG NHẬP: Bắt buộc phải đăng nhập mới được vào trang
+if (!isset($_SESSION['vai_tro'])) {
+    echo "<script>alert('Vui lòng đăng nhập để tiếp tục!'); window.location='login.php';</script>";
+    exit();
+}
+
+$vai_tro = $_SESSION['vai_tro'];
+$ho_ten = $_SESSION['ho_ten'] ?? 'Người dùng';
+
+// 2. PHÂN QUYỀN: Cho phép 'congdan', 'canbo', hoặc 'admin' truy cập chung file này
+if ($vai_tro != 'dan' && $vai_tro != 'canbo' && $vai_tro != 'admin') {
+    echo "<script>alert('Bạn không có quyền truy cập trang này!'); window.location='login.php';</script>";
+    exit();
+}
+
+// Biến kiểm tra quyền cán bộ/admin
+$is_canbo_or_admin = ($vai_tro == 'canbo' || $vai_tro == 'admin');
+?>
 <!DOCTYPE html>
 <html lang="vi">
 <head>
@@ -28,7 +50,7 @@
         .filter-bar { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; margin: 50px 0 30px; }
         .filter-btn { 
             padding: 12px 24px; border: 1px solid #e2e8f0; border-radius: 14px; background: white; 
-            cursor: pointer; font-weight: 500; transition: 0.3s;
+            cursor: pointer; font-weight: 500; transition: 0.3s; text-decoration: none; color: var(--text);
         }
         .filter-btn:hover { background: var(--primary); color: white; border-color: var(--primary); }
 
@@ -51,45 +73,43 @@
         /* Modal Styles */
         .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; justify-content: center; align-items: center; }
         .modal-content { background: white; padding: 30px; border-radius: 24px; width: 500px; max-height: 80vh; overflow-y: auto; text-align: center; position: relative; }
-         /* Thêm vào phần <style> */
-         .service-item {
-         border: 1px solid #e2e8f0; 
-         padding: 15px; 
-            border-radius: 16px; 
-            text-align: center; 
-         transition: 0.3s;
-            cursor: pointer;
-         }
-         .service-item:hover {
-            border-color: #004a99;
-         background-color: #eff6ff;
-            }
-         .service-item i {
-             color: #e11d48; /* Màu đỏ cho icon */
-            font-size: 24px;
-            margin-bottom: 8px;
-            display: block;
-         }
-            .service-item p {
-         font-size: 12px;
-         margin: 0;
-         font-weight: 500;
-            }
     </style>
 </head>
 <body>
 
-<nav style="background: white; padding: 15px 50px; display: flex; justify-content: flex-end; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
-    <a href="quanly_phananh.php" style="background: #e11d48; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; display: flex; align-items: center; gap: 8px;">
-        <i class="fas fa-tasks"></i> Quản lý phản ánh
-    </a>
+<nav style="background: white; padding: 15px 50px; display: flex; justify-content: space-between; align-items: center; box-shadow: 0 2px 5px rgba(0,0,0,0.05);">
+    <div style="font-weight: bold; color: var(--primary);">
+        Xin chào, <?= $is_canbo_or_admin ? 'Cán bộ/Quản trị viên' : 'Công dân'; ?>: <?= htmlspecialchars($ho_ten); ?>
+    </div>
+    <div>
+        <?php if ($is_canbo_or_admin): ?>
+            <!-- Nút chỉ dành cho cán bộ -->
+            <a href="quanly_phananh.php" style="background: #e11d48; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; margin-right: 10px;">
+                <i class="fas fa-tasks"></i> Quản lý phản ánh
+            </a>
+            <a href="thongke.php" style="background: #10b981; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; margin-right: 10px;">
+    <i class="fas fa-chart-pie"></i> Thống kê báo cáo
+</a>
+        <?php else: ?>
+            <!-- Nút bổ sung dành riêng cho Công dân xem các phản ánh của mình -->
+            <a href="phananhcuatoi.php" style="background: #0284c7; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px; margin-right: 10px;">
+                <i class="fas fa-user-clock"></i> Phản ánh của tôi
+            </a>
+        <?php endif; ?>
+
+        <a href="logout.php" style="background: #64748b; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: 600; display: inline-flex; align-items: center; gap: 8px;">
+            <i class="fas fa-sign-out-alt"></i> Đăng xuất
+        </a>
+    </div>
 </nav>
 
 <div class="main-wrapper">
     <section class="search-main-card">
-        <div class="left-side">
-            <div style="color: var(--primary); font-weight: 700; margin-bottom: 10px;"><i class="fas fa-shield-halved"></i> DỊCH VỤ CÔNG QUỐC GIA</div>
-            <h1>Tìm kiếm thủ tục nhanh chóng và chính xác</h1>
+        <div class="left-side" style="flex: 1;">
+            <div style="color: var(--primary); font-weight: 700; margin-bottom: 10px;">
+                <i class="fas fa-shield-halved"></i> DỊCH VỤ CÔNG QUỐC GIA - <?= $is_canbo_or_admin ? 'KHU VỰC CÁN BỘ' : 'KHU VỰC CÔNG DÂN'; ?>
+            </div>
+            <h1>Tra cứu thủ tục nhanh chóng và chính xác</h1>
             <div class="search-input-group">
                 <i class="fas fa-search" style="padding: 18px; color: #94a3b8;"></i>
                 <input type="text" placeholder="Bạn cần hỗ trợ thủ tục nào?">
@@ -104,29 +124,74 @@
         </div>
     </section>
 
-    <h2 style="text-align: center;">Tiếp nhận phản ánh hiện trường</h2>
+    <h2 style="text-align: center; margin-top: 40px;">Tiếp nhận phản ánh hiện trường</h2>
     <div class="filter-bar">
-        <a href="moitruong.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Môi trường</a>
-        <a href="pccc&cuunan.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Trật tự công cộng</a>
-        <a href="ansinhxahoi.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> An sinh xã hội</a>
-        <a href="pccc&cuunan.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> PCCC & Cứu nạn</a>
-        <a href="antoanhatang.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> An toàn hạ tầng</a>
-        <a href="trattudothi.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Trật tự đô thị</a>
-        <a href="sucokythuat.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Sự cố kỹ thuật</a>
-        <a href="yte_antoantp.php?linh_vuc_id=1" class="filter-btn" style="text-decoration: none;"><i class="fas fa-leaf"></i> Y tế / An toàn TP</a>        
+        <a href="moitruong.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-leaf"></i> Môi trường</a>
+        <a href="trattucongcong.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-shield-alt"></i> Trật tự công cộng</a>
+        <a href="ansinhxahoi.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-hands-helping"></i> An sinh xã hội</a>
+        <a href="pccc&cuunan.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-fire-extinguisher"></i> PCCC & Cứu nạn</a>
+        <a href="antoanhatang.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-hard-hat"></i> An toàn hạ tầng</a>
+        <a href="trattudothi.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-city"></i> Trật tự đô thị</a>
+        <a href="sucokythuat.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-tools"></i> Sự cố kỹ thuật</a>
+        <a href="yte_antoantp.php?linh_vuc_id=1" class="filter-btn"><i class="fas fa-hospital"></i> Y tế / An toàn TP</a>        
     </div>
 
     <main class="container-reflect">
-        <div class="card"><h3><i class="fas fa-trash-alt" style="color: var(--primary);"></i> Nhà hàng A xả thải</h3><p>Vị trí: Đường 3/2, Phường 1...</p></div>
-        <div class="card"><h3><i class="fas fa-exclamation-triangle" style="color: #ef4444;"></i> Cháy rừng ven khu dân cư</h3><p>Vị trí: Khu vực đồi thông...</p></div>
+        <div class="card">
+            <h3><i class="fas fa-trash-alt" style="color: var(--primary);"></i> Nhà hàng A xả thải</h3>
+            <p>Vị trí: Đường 3/2, Phường 1...</p>
+            
+            <!-- CHỈ HIỆN KHUNG CẬP NHẬT TRẠNG THÁI NẾU LÀ CÁN BỘ/ADMIN -->
+            <?php if ($is_canbo_or_admin): ?>
+            <div style="margin-top: 15px; border-top: 1px dashed #e2e8f0; padding-top: 10px;">
+                <form action="su_ly_phan_anh.php" method="POST" style="display: flex; gap: 10px; align-items: center;">
+                    <input type="hidden" name="id_phan_anh" value="1">
+                    <select name="trang_thai_moi" style="padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1; flex: 1;">
+                        <option value="cho_xac_minh">Chờ xác minh</option>
+                        <option value="dang_xu_ly" selected>Đang xử lý</option>
+                        <option value="da_hoan_thanh">Đã hoàn thành</option>
+                    </select>
+                    <button type="submit" name="cap_nhat_trang_thai" style="background: #2563eb; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;">Cập nhật</button>
+                </form>
+            </div>
+            <?php else: ?>
+            <div style="margin-top: 15px; border-top: 1px dashed #e2e8f0; padding-top: 10px; font-size: 0.9rem; color: #64748b;">
+                Trạng thái: Đang xử lý (Công dân chỉ có quyền xem)
+            </div>
+            <?php endif; ?>
+        </div>
+
+        <div class="card">
+            <h3><i class="fas fa-exclamation-triangle" style="color: #ef4444;"></i> Cháy rừng ven khu dân cư</h3>
+            <p>Vị trí: Khu vực đồi thông...</p>
+            
+            <!-- CHỈ HIỆN KHUNG CẬP NHẬT TRẠNG THÁI NẾU LÀ CÁN BỘ/ADMIN -->
+            <?php if ($is_canbo_or_admin): ?>
+            <div style="margin-top: 15px; border-top: 1px dashed #e2e8f0; padding-top: 10px;">
+                <form action="su_ly_phan_anh.php" method="POST" style="display: flex; gap: 10px; align-items: center;">
+                    <input type="hidden" name="id_phan_anh" value="2">
+                    <select name="trang_thai_moi" style="padding: 6px; border-radius: 6px; border: 1px solid #cbd5e1; flex: 1;">
+                        <option value="cho_xac_minh" selected>Chờ xác minh</option>
+                        <option value="dang_xu_ly">Đang xử lý</option>
+                        <option value="da_hoan_thanh">Đã hoàn thành</option>
+                    </select>
+                    <button type="submit" name="cap_nhat_trang_thai" style="background: #2563eb; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;">Cập nhật</button>
+                </form>
+            </div>
+            <?php else: ?>
+            <div style="margin-top: 15px; border-top: 1px dashed #e2e8f0; padding-top: 10px; font-size: 0.9rem; color: #64748b;">
+                Trạng thái: Chờ xác minh (Công dân chỉ có quyền xem)
+            </div>
+            <?php endif; ?>
+        </div>
     </main>
 
     <div class="dashboard-grid">
         <div class="news-card">
-            <h2><i class="fas fa-bell" style="color: #f59e0b;"></i> Thông báo mới</h2>
+            <h2><i class="fas fa-bell" style="color: #f59e0b;"></i> Thông báo hệ thống</h2>
             <div class="news-item">
                 <div style="background: #f1f5f9; padding: 10px; border-radius: 12px; text-align: center;">15<br>Th12</div>
-                <div><h4 style="margin:0;">Cập nhật quy định thường trú 2024</h4><p style="font-size: 0.85rem;">Quy trình rút gọn qua VNeID.</p></div>
+                <div><h4 style="margin:0;">Cập nhật quy định thường trú</h4><p style="font-size: 0.85rem;">Quy trình rút gọn qua hệ thống dịch vụ công.</p></div>
             </div>
         </div>
         <div class="side-widgets">
@@ -148,162 +213,9 @@
     </div>
 </div>
 
-
-    <script src="thutuchanhchinh.js"></script>
-    <script src="hososuckhoe.js"></script>
-    <script src="dichvukhac.js"></script>
-    <script src="dinhdanh.js"></script>
-    <script src="vigiayto.js"></script>
-    <script src="coquan.js"></script>
-    <script src="chatbot.js"></script>
 <script>
-    const serviceGroups = [
-    {
-        title: "Thủ tục hành chính",
-        items: [
-             { id: "thong-bao-luu-tru", name: "Thông báo lưu trú", icon: "fas fa-user-edit" },
-    { name: "Đăng ký tạm trú", icon: "fas fa-building" },
-    { name: "Đăng ký thường trú", icon: "fas fa-home" },
-    { name: "Khai báo tạm vắng", icon: "fas fa-calendar-alt" },
-    { name: "Điều chỉnh thông tin cư trú", icon: "fas fa-book" },
-    { name: "Xác nhận thông tin cư trú", icon: "fas fa-file-invoice" },
-    { name: "Xóa đăng ký thường trú", icon: "fas fa-house-damage" },
-    { name: "Cấp thẻ CC người dưới 14 tuổi", icon: "fas fa-id-card-alt" },
-    { name: "Cấp thẻ CC người từ 14 tuổi", icon: "fas fa-user-plus" },
-    { name: "Cấp đổi thẻ Căn cước", icon: "fas fa-exchange-alt" },
-    { name: "Cấp lại thẻ Căn cước", icon: "fas fa-sync" },
-    { name: "Xác nhận CMND 09 số", icon: "fas fa-clipboard-check" },
-    { name: "Cấp phiếu lý lịch tư pháp", icon: "fas fa-file-shield" },
-    { name: "Đăng ký xe lần đầu", icon: "fas fa-car" },
-    { name: "Đăng ký khai tử, xóa ĐK thường trú, mai táng phí", icon: "fas fa-scroll" },
-    { name: "Cấp hộ chiếu phổ thông", icon: "fas fa-passport" },
-    { name: "Xác nhận thủ tục hành chính", icon: "fas fa-check-double" },
-    { name: "Đánh giá dịch vụ TTHC", icon: "fas fa-star" },
-    { name: "Đánh giá cải cách hành chính", icon: "fas fa-pen-nib" }
-        ]
-    },
-    {
-        title: "Hồ sơ sức khỏe",
-        items: [
-            { name: "Sổ sức khỏe điện tử", icon: "fas fa-notes-medical" },
-            { name: "Giấy chuyển tuyến", icon: "fas fa-hospital-user" },
-            { name: "Giấy hẹn khám lại", icon: "fas fa-calendar-check" },
-            { name: "Nhà thuốc", icon: "fas fa-pills" }
-        ]
-    },
-    {
-        title: "Dịch vụ khác",
-        items: [
-            { name: "Phản ánh kiến nghị", icon: "fas fa-envelope-open-text" },
-            { name: "Thông tin truy nã", icon: "fas fa-gavel" },
-            { name: "Chữ ký số", icon: "fas fa-signature" },
-            { name: "Dịch vụ ngân hàng", icon: "fas fa-university" },
-            { name: "Ví điện tử", icon: "fas fa-wallet" },
-            { name: "Bảo hiểm", icon: "fas fa-shield-alt" },
-            { name: "Dịch vụ hàng không", icon: "fas fa-plane" },
-            { name: "Thông tin sử dụng điện", icon: "fas fa-bolt" },
-            { name: "Thông tin cho CQNN", icon: "fas fa-database" },
-            { name: "Tra cứu xuất nhập cảnh", icon: "fas fa-passport" }
-        ]
-    },
-    {
-        title: "Định danh người dưới 14 tuổi",
-        items: [
-            { name: "Đăng ký tài khoản định danh", icon: "fas fa-user-tag" }
-        ]
-    },
-    {
-        title: "Ví giấy tờ",
-        items: [
-            { name: "Tích hợp giấy tờ", icon: "fas fa-file-import" },
-            { name: "Xuất trình giấy tờ", icon: "fas fa-qrcode" },
-            { name: "Thông tin cá nhân", icon: "fas fa-user-circle" },
-            { name: "Thẻ Căn cước/CCCD", icon: "fas fa-id-card" },
-            { name: "Đăng ký xe", icon: "fas fa-motorcycle" },
-            { name: "Thẻ BHYT", icon: "fas fa-heartbeat" },
-            { name: "Số điện thoại", icon: "fas fa-phone-alt" },
-            { name: "Bảo hiểm", icon: "fas fa-shield-alt" },
-            { name: "Bằng cấp, chứng chỉ", icon: "fas fa-graduation-cap" },
-            { name: "Vé giao thông", icon: "fas fa-ticket-alt" },
-            { name: "Điểm của GPLX", icon: "fas fa-star-half-alt" },
-            { name: "Giấy phép lái xe", icon: "fas fa-id-badge" },
-            { name: "Thông tin cư trú", icon: "fas fa-house-user" },
-            { name: "Người phụ thuộc", icon: "fas fa-users" },
-            { name: "GCN quyền sử dụng đất", icon: "fas fa-map-marked-alt" },
-            { name: "Học bạ", icon: "fas fa-book-open" },
-            { name: "GCN đăng ký tàu cá", icon: "fas fa-ship" },
-            { name: "Bảo hiểm xã hội", icon: "fas fa-user-shield" },
-            { name: "Hộ chiếu", icon: "fas fa-passport" },
-            { name: "Thông tin thuế", icon: "fas fa-file-invoice-dollar" },
-            { name: "Tình trạng hôn nhân", icon: "fas fa-heart" },
-            { name: "Thông tin Lý lịch tư pháp", icon: "fas fa-file-alt" }
-        ]
-    },
-    {
-        title: "Thông báo từ cơ quan nhà nước",
-        items: [
-            { name: "Toà án", icon: "fas fa-landmark" },
-            { name: "Thi hành án dân sự", icon: "fas fa-gavel" }
-        ]
-    }
-    ];
-    // Chỉ giữ lại hàm này, xóa các hàm openServiceForm cũ đi
-    function openServiceForm(serviceName) {
-    const modalContent = document.getElementById('services-container');
-    
-    // Kiểm tra an toàn: FormHandler phải tồn tại và chứa serviceName
-    if (typeof FormHandler !== 'undefined' && FormHandler[serviceName]) {
-        modalContent.innerHTML = FormHandler[serviceName]() + 
-        `<button type="button" onclick="renderServices()" style="margin-top:10px; background:#e2e8f0; border:none; padding:10px; width:100%; cursor:pointer;">Quay lại</button>`;
-    } else {
-        // Log lỗi ra console để debug nếu không hiển thị
-        console.error("Lỗi: FormHandler không tồn tại hoặc không tìm thấy hàm cho:", serviceName);
-        modalContent.innerHTML = `<div style="padding: 20px;">Chức năng này đang được cập nhật hoặc không tìm thấy dữ liệu.</div>
-        <button type="button" onclick="renderServices()" style="margin-top:10px; width:100%; padding:10px;">Quay lại</button>`;
-    }
-    }
-    function renderServices() {
-        const container = document.getElementById('services-container');
-        container.style.display = "block";
-        
-        container.innerHTML = serviceGroups.map(group => `
-            <div style="margin-bottom: 20px; text-align: left;">
-                <h3 style="font-size: 16px; color: #004a99; margin-bottom: 10px; border-bottom: 2px solid #f1f5f9; padding-bottom: 5px;">${group.title}</h3>
-                <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:15px;">
-                    ${group.items.map(item => `
-                        <div style="border:1px solid #e2e8f0; padding:10px; border-radius:16px; cursor:pointer; transition:0.3s; text-align:center;" 
-                             onmouseover="this.style.borderColor='#004a99'; this.style.backgroundColor='#eff6ff'" 
-                             onmouseout="this.style.borderColor='#e2e8f0'; this.style.backgroundColor='transparent'"
-                             onclick="openServiceForm('${item.name}')"> <!-- ĐÃ THÊM ONCLICK -->
-                            <i class="${item.icon}" style="color:#e11d48; font-size:22px;"></i>
-                            <div style="font-size:10px; margin-top:8px; line-height:1.2; font-weight: 500;">${item.name}</div>
-                        </div>
-                    `).join('')}
-                </div>
-            </div>
-        `).join('');
-    }
-
-    // HÀM ĐÃ ĐƯỢC DI CHUYỂN RA NGOÀI renderServices
-    //    function openServiceForm(serviceName) {
-    //     const modalContent = document.getElementById('services-container');
-    
-    //     // Kiểm tra xem dịch vụ có trong FormHandler không
-    //     if (FormHandler[serviceName]) {
-    //         modalContent.innerHTML = FormHandler[serviceName]() + 
-    //         `<button type="button" onclick="renderServices()" style="margin-top:10px; background:#e2e8f0; border:none; padding:10px; width:100%; cursor:pointer;">Quay lại</button>`;
-    //     } else {
-    //         modalContent.innerHTML = `<div style="padding: 20px;">Chức năng này đang được cập nhật.</div>
-    //         <button onclick="renderServices()">Quay lại</button>`;
-    //     }
-    //     }
-
-    function openModal() { document.getElementById('detailModal').style.display = 'flex'; renderServices(); }
+    function openModal() { document.getElementById('detailModal').style.display = 'flex'; }
     function closeModal() { document.getElementById('detailModal').style.display = 'none'; }
-
-    window.onload = renderServices;
 </script>
-
-
 </body>
 </html>

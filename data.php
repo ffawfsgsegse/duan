@@ -24,26 +24,34 @@ $sql = "CREATE TABLE IF NOT EXISTS danh_muc (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 $ketnoi->query($sql);
 
-// 4. Bảng người dùng
-$sql = "CREATE TABLE IF NOT EXISTS nguoi_dung (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    ho_ten VARCHAR(100) NOT NULL,
-    so_cccd VARCHAR(20) NOT NULL UNIQUE,
-    ngay_sinh DATE NOT NULL,
-    email VARCHAR(100) NOT NULL UNIQUE,
-    mat_khau VARCHAR(255) NOT NULL,
-    ngay_tao TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    vai_tro ENUM('cong_dan', 'can_bo', 'quan_tri') DEFAULT 'cong_dan'
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-$ketnoi->query($sql);
+// 4. Bảng tài khoản / người dùng (Đã gộp chung, khớp với form đăng ký & đăng nhập)
+$sql_tai_khoan = "CREATE TABLE IF NOT EXISTS `tai_khoan` (
+  `id` INT AUTO_INCREMENT PRIMARY KEY,
+  `username` VARCHAR(50) NOT NULL UNIQUE, -- Dùng lưu Số CCCD / Định danh
+  `password` VARCHAR(255) NOT NULL,      -- Mật khẩu tài khoản
+  `ho_ten` VARCHAR(100) NOT NULL,        -- Họ và tên theo CCCD
+  `ngay_sinh` DATE DEFAULT NULL,         -- Ngày sinh (khớp form đăng ký)
+  `email` VARCHAR(100) DEFAULT NULL,     -- Địa chỉ Email
+  `so_dien_thoai` VARCHAR(15),           -- Số điện thoại liên lạc
+  `vai_tro` ENUM('dan', 'canbo', 'admin') DEFAULT 'dan', -- Phân quyền hệ thống
+  `ngay_tao` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;";
 
-// 5. Bảng phản ánh hiện trường (Bổ sung đầy đủ các cột)
+if ($ketnoi->query($sql_tai_khoan) === TRUE) {
+    echo "Đã tạo bảng `tai_khoan` thành công.<br>";
+} else {
+    echo "Lỗi tạo bảng tai_khoan: " . $ketnoi->error . "<br>";
+}
+
+// 5. Bảng phản ánh hiện trường (Bổ sung đầy đủ các cột và thông tin phân công cán bộ)
 $sql = "CREATE TABLE IF NOT EXISTS phan_anh_hien_truong (
     id INT AUTO_INCREMENT PRIMARY KEY,
     danh_muc_id INT,
     tieu_de VARCHAR(255) NOT NULL,
     vi_tri TEXT,
     trang_thai ENUM('cho_xac_minh', 'dang_xu_ly', 'da_hoan_thanh') DEFAULT 'cho_xac_minh',
+    trang_thai_xy_ly VARCHAR(50) DEFAULT 'cho_tiep_nhan',
+    can_bo_phu_trach_id INT DEFAULT NULL,
     ngay_tao DATETIME DEFAULT CURRENT_TIMESTAMP,
     hinh_anh VARCHAR(255),
     lat VARCHAR(20),
@@ -52,9 +60,15 @@ $sql = "CREATE TABLE IF NOT EXISTS phan_anh_hien_truong (
     ten_nguoi_bao_cao VARCHAR(100),
     so_dien_thoai VARCHAR(20),
     ngay_bao_cao DATETIME,
-    FOREIGN KEY (danh_muc_id) REFERENCES danh_muc(id)
+    FOREIGN KEY (danh_muc_id) REFERENCES danh_muc(id),
+    FOREIGN KEY (can_bo_phu_trach_id) REFERENCES tai_khoan(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
-$ketnoi->query($sql);
+
+if ($ketnoi->query($sql) === TRUE) {
+    echo "Đã tạo/cập nhật bảng `phan_anh_hien_truong` thành công.<br>";
+} else {
+    echo "Lỗi tạo bảng phan_anh_hien_truong: " . $ketnoi->error . "<br>";
+}
 
 // 6. Bảng thông báo
 $sql = "CREATE TABLE IF NOT EXISTS thong_bao (
@@ -74,5 +88,38 @@ $sql = "CREATE TABLE IF NOT EXISTS thu_tuc_hanh_chinh (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
 $ketnoi->query($sql);
 
-echo "Đã khởi tạo xong toàn bộ cấu trúc cơ sở dữ liệu.";
+echo "<br><b>Đã khởi tạo xong toàn bộ cấu trúc cơ sở dữ liệu hoàn chỉnh!</b>";
+
+// thêm 
+$sql = "ALTER TABLE `tai_khoan` 
+        ADD COLUMN IF NOT EXISTS `ngay_sinh` DATE DEFAULT NULL,
+        ADD COLUMN IF NOT EXISTS `email` VARCHAR(100) DEFAULT NULL;";
+
+if ($ketnoi->query($sql) === TRUE) {
+    echo "Cập nhật cấu trúc bảng `tai_khoan` thành công!";
+} else {
+    echo "Lỗi khi cập nhật bảng: " . $ketnoi->error;
+}
+
+
+
+// Câu lệnh SQL thêm cột tai_khoan_id kiểu INT vào sau cột id (hoặc để mặc định ở cuối bảng)
+$sql = "ALTER TABLE  phan_anh_hien_truong ADD COLUMN IF NOT EXISTS tai_khoan_id INT(11) NULL AFTER id";
+
+if ($ketnoi->query($sql) === TRUE) {
+    echo "Thêm cột 'tai_khoan_id' thành công!";
+} else {
+    echo "Lỗi khi thêm cột: " . $ketnoi->error;
+}
+
+// Câu lệnh SQL
+$sql = "ALTER TABLE phan_anh_hien_truong 
+        ADD  COLUMN IF NOT EXISTS tinh VARCHAR(100) NULL,
+        ADD  COLUMN IF NOT EXISTS xa VARCHAR(100) NULL;";
+
+if ($ketnoi->query($sql) === TRUE) {
+    echo "<p style='color: green;'>Thêm cột thành công!</p>";
+} else {
+    echo "<p style='color: red;'>Lỗi: " . $ketnoi->error . "</p>";
+}
 ?>

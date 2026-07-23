@@ -1,6 +1,13 @@
 <?php
-// 1. Nhúng file kết nối CSDL
-include "connect.php"; 
+// 1. Khởi động session để lấy thông tin tài khoản đăng nhập
+session_start();
+include "connect.php"; // Kết nối CSDL[cite: 3, 7]
+
+// Kiểm tra xem người dùng đã đăng nhập chưa
+if (!isset($_SESSION['user_id'])) {
+    echo "<script>alert('Vui lòng đăng nhập trước khi gửi phản ánh!'); window.location='login.php';</script>";
+    exit();
+}
 
 if(isset($_POST['btn-PCCC'])){
     // Cấu hình thư mục lưu file
@@ -12,6 +19,9 @@ if(isset($_POST['btn-PCCC'])){
     
     if (move_uploaded_file($_FILES["hinh_anh"]["tmp_name"], $target_file)) {
         
+        // Lấy tai_khoan_id từ session
+        $tai_khoan_id = $_SESSION['user_id'];
+
         $mota = $_POST['description'];
         $loai = (int)$_POST['type']; 
         $lat = $_POST['lat'];
@@ -19,15 +29,21 @@ if(isset($_POST['btn-PCCC'])){
         $diachi = $_POST['address'];
         $ten = $_POST['ten_nguoi_bao_cao'];
         $sdt = $_POST['so_dien_thoai'];
+        
         // Lấy nội dung khác nếu người dùng nhập
         $noi_dung_khac = isset($_POST['noi_dung_chi_tiet_khac']) ? $_POST['noi_dung_chi_tiet_khac'] : NULL;
 
+        // Lấy tên Tỉnh và Xã để phục vụ cho trang thống kê
+        $tinh = isset($_POST['tinh_name']) ? $_POST['tinh_name'] : '';
+        $xa = isset($_POST['xa_name']) ? $_POST['xa_name'] : '';
+
+        // Câu lệnh SQL thêm phản ánh kèm theo tai_khoan_id, tinh, xa
         $sql = "INSERT INTO phan_anh_hien_truong 
-        (tieu_de, vi_tri, lat, lon, hinh_anh, danh_muc_id, trang_thai, noi_dung_chi_tiet_khac, ten_nguoi_bao_cao, so_dien_thoai) 
-        VALUES (?, ?, ?, ?, ?, ?, 'cho_xac_minh', ?, ?, ?)";
+        (tai_khoan_id, tieu_de, vi_tri, lat, lon, hinh_anh, danh_muc_id, trang_thai, noi_dung_chi_tiet_khac, ten_nguoi_bao_cao, so_dien_thoai, tinh, xa) 
+        VALUES (?, ?, ?, ?, ?, ?, ?, 'cho_xac_minh', ?, ?, ?, ?, ?)";
 
         $stmt = $ketnoi->prepare($sql);
-        $stmt->bind_param("sssssisss", $mota, $diachi, $lat, $lon, $target_file, $loai, $noi_dung_khac, $ten, $sdt);
+        $stmt->bind_param("isssssisssss", $tai_khoan_id, $mota, $diachi, $lat, $lon, $target_file, $loai, $noi_dung_khac, $ten, $sdt, $tinh, $xa);
 
         if($stmt->execute()){
             echo "<script>alert('Gửi phản ánh thành công!'); window.location='demo.php';</script>";
@@ -45,62 +61,62 @@ if(isset($_POST['btn-PCCC'])){
 <html lang="vi">
 <head>
     <meta charset="UTF-8">
-    <title>Phản ánh Sự cố</title>
+    <title>Phản ánh PCCC & Cứu nạn</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <style>
-        :root { --primary: #004a99; --bg: #f4f7f6; --text: #1e293b; --accent: #10b981; }
+        :root { --primary: #004a99; --bg: #f4f7f6; --text: #1e293b; --accent: #ef4444; }
         body { font-family: 'Segoe UI', sans-serif; background: var(--bg); padding: 20px; }
         .container { max-width: 800px; margin: 40px auto; background: white; padding: 40px; border-radius: 24px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); }
         .form-group { margin-bottom: 25px; }
         .upload-zone { border: 2px dashed #cbd5e1; border-radius: 16px; padding: 40px; text-align: center; cursor: pointer; }
-        input, textarea, select { width: 100%; padding: 15px; border: 1px solid #e2e8f0; border-radius: 12px; }
+        input, textarea, select { width: 100%; padding: 15px; border: 1px solid #e2e8f0; border-radius: 12px; box-sizing: border-box; }
         .submit-btn { background: var(--primary); color: white; border: none; padding: 18px; width: 100%; border-radius: 12px; cursor: pointer; font-weight: bold; }
-    
-        .back-btn-wrapper {
-    margin-bottom: 20px;
-}
-.btn-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 10px 20px;
-    background: #e2e8f0;
-    color: #475569;
-    text-decoration: none;
-    border-radius: 10px;
-    font-weight: 600;
-    font-size: 0.9rem;
-    transition: all 0.2s ease;
-}
-.btn-back:hover {
-    background: #cbd5e1;
-    color: #1e293b;
-    transform: translateX(-5px);
-}
- 
- 
- 
- </style>
+        .back-btn-wrapper { margin-bottom: 20px; }
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            background: #e2e8f0;
+            color: #475569;
+            text-decoration: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: all 0.2s ease;
+        }
+        .btn-back:hover {
+            background: #cbd5e1;
+            color: #1e293b;
+            transform: translateX(-5px);
+        }
+    </style>
 </head>
 <body>
 <div class="container">
-    <h1><i class="fas fa-leaf" style="color: var(--accent);"></i>Phản ánh PCCC & cứu nạn</h1>
+    <div class="back-btn-wrapper">
+        <a href="demo.php" class="btn-back">
+            <i class="fas fa-arrow-left"></i> Quay lại trang chủ
+        </a>
+    </div>
+
+    <h1><i class="fas fa-fire-extinguisher" style="color: var(--accent);"></i> Phản ánh PCCC & Cứu nạn</h1>
+    
     <form action="" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="lat" id="lat">
         <input type="hidden" name="lon" id="lon">
-        <div class="back-btn-wrapper">
-    <a href="demo.php" class="btn-back">
-        <i class="fas fa-arrow-left"></i> Quay lại trang chủ
-    </a>
-</div>
+        
+        <!-- Input ẩn lưu tên Tỉnh và Xã phục vụ thống kê -->
+        <input type="hidden" name="tinh_name" id="tinh_name">
+        <input type="hidden" name="xa_name" id="xa_name">
 
-       <div class="form-group">
-    <label>Lĩnh vực</label>
-    <select name="linh_vuc" id="linh_vuc" onchange="loadDanhMuc(this.value)" disabled>
-        <option value="1" selected>PCCC&Cuuho</option>
-    </select>
-    <input type="hidden" name="linh_vuc" value="1">
-</div>
+        <div class="form-group">
+            <label>Lĩnh vực</label>
+            <select name="linh_vuc" id="linh_vuc" disabled>
+                <option value="1" selected>PCCC & Cứu nạn</option>
+            </select>
+            <input type="hidden" name="linh_vuc" value="1">
+        </div>
 
         <div class="form-group">
             <label>Loại sự cố</label>
@@ -113,20 +129,22 @@ if(isset($_POST['btn-PCCC'])){
             <label>Vui lòng mô tả cụ thể:</label>
             <textarea name="noi_dung_chi_tiet_khac" placeholder="Nhập nội dung khác..."></textarea>
         </div>
- <div class="form-group">
+
+        <div class="form-group">
             <label>Mô tả sự cố</label>
             <textarea name="description" required placeholder="Nhập chi tiết sự cố..."></textarea>
         </div>
 
         <div class="form-group">
-    <label>Họ và tên</label>
-    <input type="text" name="ten_nguoi_bao_cao" required placeholder="Nhập tên của bạn...">
-</div>
+            <label>Họ và tên</label>
+            <input type="text" name="ten_nguoi_bao_cao" required placeholder="Nhập tên của bạn..." value="<?= htmlspecialchars($_SESSION['ho_ten'] ?? '') ?>">
+        </div>
 
-<div class="form-group">
-    <label>Số điện thoại</label>
-    <input type="tel" name="so_dien_thoai" required placeholder="Nhập số điện thoại...">
-</div>
+        <div class="form-group">
+            <label>Số điện thoại</label>
+            <input type="tel" name="so_dien_thoai" required placeholder="Nhập số điện thoại...">
+        </div>
+
         <div class="form-group">
             <label>Hình ảnh/Video</label>
             <div class="upload-zone" onclick="document.getElementById('fileInput').click()">
@@ -136,36 +154,34 @@ if(isset($_POST['btn-PCCC'])){
             </div>
         </div>
 
-       
         <div class="form-group">
-    <label>Tỉnh/Thành phố</label>
-    <select id="province" onchange="loadWard()" required>
-        <option value="">-- Chọn Tỉnh/Thành --</option>
-    </select>
-</div>
+            <label>Tỉnh/Thành phố</label>
+            <select id="province" onchange="loadWard()" required>
+                <option value="">-- Chọn Tỉnh/Thành --</option>
+            </select>
+        </div>
 
-<div class="form-group">
-    <label>Phường/Xã</label>
-    <select id="ward" required>
-        <option value="">-- Chọn Phường/Xã --</option>
-    </select>
-</div>
+        <div class="form-group">
+            <label>Phường/Xã</label>
+            <select id="ward" required>
+                <option value="">-- Chọn Phường/Xã --</option>
+            </select>
+        </div>
 
-<div class="form-group">
-    <label>Thôn/Số nhà, tên đường</label>
-    <input type="text" name="address_detail" placeholder="Ví dụ: Thôn 1, số nhà 123..." required>
-</div>
+        <div class="form-group">
+            <label>Thôn/Số nhà, tên đường</label>
+            <input type="text" name="address_detail" placeholder="Ví dụ: Thôn 1, số nhà 123..." required>
+        </div>
 
-<input type="hidden" name="address" id="full_address">
+        <input type="hidden" name="address" id="full_address">
 
         <button type="submit" name="btn-PCCC" class="submit-btn">Gửi phản ánh ngay</button>
     </form>
 </div>
 
 <script>
-    // Hàm load danh mục dùng AJAX
+    // Hàm load danh mục dùng AJAX (ID lĩnh vực PCCC trong CSDL của bạn, ví dụ: 1)
     function loadDanhMuc(linhVucId) {
-        // Luôn gọi file lấy danh mục với id = 4
         fetch('get_danh_muc.php?linh_vuc_id=' + linhVucId)
             .then(response => response.text())
             .then(data => { 
@@ -173,7 +189,7 @@ if(isset($_POST['btn-PCCC'])){
             });
     }
 
-    // Hàm kiểm tra option \"Khác\"
+    // Hàm kiểm tra option "Khác"
     function checkKhac() {
         var select = document.getElementById("danh_muc");
         var divKhac = document.getElementById("div_khac");
@@ -184,10 +200,9 @@ if(isset($_POST['btn-PCCC'])){
         }
     }
 
-    // Tự động load khi trang vừa mở
+    // Tự động load danh mục PCCC (ID = 1) khi trang vừa mở
     window.onload = function() {
-        // Gọi hàm với ID 1 để load danh mục Môi trường ngay lập tức
-        loadDanhMuc(4); 
+        loadDanhMuc(1); 
     };
 
     // Lấy tọa độ GPS
@@ -208,7 +223,7 @@ if(isset($_POST['btn-PCCC'])){
             data.forEach(p => select.innerHTML += `<option value="${p.code}">${p.name}</option>`);
         });
 
-    // 2. Tải Phường/Xã trực tiếp từ Tỉnh (lấy huyện đầu tiên của tỉnh đó)
+    // 2. Tải Phường/Xã trực tiếp từ Tỉnh
     function loadWard() {
         let provinceCode = document.getElementById('province').value;
         fetch(host + "p/" + provinceCode + "?depth=2")
@@ -216,7 +231,6 @@ if(isset($_POST['btn-PCCC'])){
             .then(data => {
                 let select = document.getElementById('ward');
                 select.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
-                // Lấy toàn bộ xã từ các huyện của tỉnh này
                 data.districts.forEach(d => {
                     fetch(host + "d/" + d.code + "?depth=2")
                         .then(res => res.json())
@@ -227,15 +241,17 @@ if(isset($_POST['btn-PCCC'])){
             });
     }
 
-    // 3. Gộp địa chỉ (Thôn - Xã - Tỉnh)
+    // 3. Gộp địa chỉ đầy đủ và gán tên Tỉnh, Xã vào input ẩn trước khi submit
     document.querySelector('form').addEventListener('submit', function() {
-        let pName = document.getElementById('province').options[document.getElementById('province').selectedIndex].text;
+        let provinceSelect = document.getElementById('province');
+        let pName = provinceSelect.options[provinceSelect.selectedIndex].text;
         let wName = document.getElementById('ward').value;
         let detail = document.querySelector('input[name="address_detail"]').value;
         
         document.getElementById('full_address').value = detail + ", " + wName + ", " + pName;
+        document.getElementById('tinh_name').value = pName;
+        document.getElementById('xa_name').value = wName;
     });
-
 </script>
 </body>
 </html>

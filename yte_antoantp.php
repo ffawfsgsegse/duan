@@ -1,5 +1,13 @@
 <?php
-include "connect.php";
+// 1. Khởi động session quản lý đăng nhập
+session_start();
+include "connect.php"; // Kết nối CSDL
+
+// Kiểm tra xem người dùng đã đăng nhập chưa
+if (!isset($_SESSION['user_id'])) {
+    echo "<script>alert('Vui lòng đăng nhập trước khi gửi phản ánh!'); window.location='login.php';</script>";
+    exit();
+}
 
 if (isset($_POST['btn-yte-antoan'])) {
     $target_dir = "uploads/";
@@ -21,6 +29,7 @@ if (isset($_POST['btn-yte-antoan'])) {
         $target_file = $target_dir . $safe_name;
 
         if (move_uploaded_file($_FILES['hinh_anh']['tmp_name'], $target_file)) {
+            // Đảm bảo dữ liệu lĩnh vực và danh mục có sẵn
             mysqli_query($ketnoi, "INSERT IGNORE INTO linh_vuc (id, ten_linh_vuc) VALUES (7, 'Y tế/An toàn TP')");
             mysqli_query($ketnoi, "INSERT IGNORE INTO danh_muc (id, ten_danh_muc, linh_vuc_id) VALUES
                 (70, 'Dịch bệnh, ô nhiễm môi trường', 7),
@@ -28,6 +37,9 @@ if (isset($_POST['btn-yte-antoan'])) {
                 (72, 'Cảnh báo nguy cơ tai nạn', 7),
                 (73, 'Thiếu trang thiết bị y tế', 7),
                 (74, 'Khác', 7)");
+
+            // Lấy ID tài khoản từ session
+            $tai_khoan_id = $_SESSION['user_id'];
 
             $mota = trim($_POST['description'] ?? '');
             $loai = isset($_POST['type']) ? (int)$_POST['type'] : 74;
@@ -41,12 +53,17 @@ if (isset($_POST['btn-yte-antoan'])) {
             $sdt = trim($_POST['so_dien_thoai'] ?? '');
             $noi_dung_khac = !empty($_POST['noi_dung_chi_tiet_khac']) ? trim($_POST['noi_dung_chi_tiet_khac']) : null;
 
+            // Lấy riêng tên Tỉnh và Xã phục vụ thống kê
+            $tinh = isset($_POST['tinh_name']) ? trim($_POST['tinh_name']) : '';
+            $xa = isset($_POST['xa_name']) ? trim($_POST['xa_name']) : '';
+
+            // Câu lệnh SQL thêm phản ánh kèm tai_khoan_id, tinh, xa
             $sql = "INSERT INTO phan_anh_hien_truong
-            (tieu_de, vi_tri, lat, lon, hinh_anh, danh_muc_id, trang_thai, noi_dung_chi_tiet_khac, ten_nguoi_bao_cao, so_dien_thoai)
-            VALUES (?, ?, ?, ?, ?, ?, 'cho_xac_minh', ?, ?, ?)";
+            (tai_khoan_id, tieu_de, vi_tri, lat, lon, hinh_anh, danh_muc_id, trang_thai, noi_dung_chi_tiet_khac, ten_nguoi_bao_cao, so_dien_thoai, tinh, xa)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 'cho_xac_minh', ?, ?, ?, ?, ?)";
 
             $stmt = $ketnoi->prepare($sql);
-            $stmt->bind_param("sssssisss", $mota, $diachi, $lat, $lon, $target_file, $loai, $noi_dung_khac, $ten, $sdt);
+            $stmt->bind_param("isssssisssss", $tai_khoan_id, $mota, $diachi, $lat, $lon, $target_file, $loai, $noi_dung_khac, $ten, $sdt, $tinh, $xa);
 
             if ($stmt->execute()) {
                 echo "<script>alert('Gửi phản ánh Y tế/An toàn TP thành công!'); window.location='demo.php';</script>";
@@ -87,6 +104,11 @@ if (isset($_POST['btn-yte-antoan'])) {
     <form action="" method="POST" enctype="multipart/form-data">
         <input type="hidden" name="lat" id="lat">
         <input type="hidden" name="lon" id="lon">
+        
+        <!-- Các input ẩn chứa tên Tỉnh và Xã truyền sang PHP -->
+        <input type="hidden" name="tinh_name" id="tinh_name">
+        <input type="hidden" name="xa_name" id="xa_name">
+
         <div class="back-btn-wrapper">
             <a href="demo.php" class="btn-back">
                 <i class="fas fa-arrow-left"></i> Quay lại trang chủ
@@ -117,7 +139,7 @@ if (isset($_POST['btn-yte-antoan'])) {
 
         <div class="form-group">
             <label>Họ và tên</label>
-            <input type="text" name="ten_nguoi_bao_cao" required placeholder="Nhập tên của bạn...">
+            <input type="text" name="ten_nguoi_bao_cao" required placeholder="Nhập tên của bạn..." value="<?= htmlspecialchars($_SESSION['ho_ten'] ?? '') ?>">
         </div>
 
         <div class="form-group">
@@ -141,21 +163,21 @@ if (isset($_POST['btn-yte-antoan'])) {
 
         <div class="form-group">
             <label>Tỉnh/Thành phố</label>
-            <select id="province" onchange="loadWard()">
+            <select id="province" onchange="loadWard()" required>
                 <option value="">-- Chọn Tỉnh/Thành --</option>
             </select>
         </div>
 
         <div class="form-group">
             <label>Xã/Phường</label>
-            <select id="ward">
+            <select id="ward" required>
                 <option value="">-- Chọn Xã/Phường --</option>
             </select>
         </div>
 
         <div class="form-group">
             <label>Địa chỉ chi tiết</label>
-            <input type="text" name="address_detail" placeholder="Ví dụ: số nhà, tên đường, thôn, xã...">
+            <input type="text" name="address_detail" placeholder="Ví dụ: số nhà, tên đường, thôn, xã..." required>
         </div>
 
         <input type="hidden" name="address" id="full_address">
@@ -195,14 +217,14 @@ if (isset($_POST['btn-yte-antoan'])) {
         let provinceCode = document.getElementById('province').value;
         let select = document.getElementById('ward');
         if (!provinceCode) {
-            select.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+            select.innerHTML = '<option value="">-- Chọn Xã/Phường --</option>';
             return;
         }
 
         fetch(host + 'p/' + provinceCode + '?depth=2')
             .then(res => res.json())
             .then(data => {
-                select.innerHTML = '<option value="">-- Chọn Phường/Xã --</option>';
+                select.innerHTML = '<option value="">-- Chọn Xã/Phường --</option>';
                 data.districts.forEach(d => {
                     fetch(host + 'd/' + d.code + '?depth=2')
                         .then(res => res.json())
@@ -218,8 +240,13 @@ if (isset($_POST['btn-yte-antoan'])) {
         let provinceName = provinceSelect.value ? provinceSelect.options[provinceSelect.selectedIndex].text : '';
         let wardName = document.getElementById('ward').value;
         let detail = document.querySelector('input[name="address_detail"]').value.trim();
+        
         let fullAddress = [detail, wardName, provinceName].filter(Boolean).join(', ');
         document.getElementById('full_address').value = fullAddress;
+        
+        // Gán tên Tỉnh và Xã vào input ẩn trước khi submit form
+        document.getElementById('tinh_name').value = provinceName;
+        document.getElementById('xa_name').value = wardName;
     });
 </script>
 </body>
