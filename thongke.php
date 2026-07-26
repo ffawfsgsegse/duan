@@ -1,19 +1,19 @@
 <?php
 session_start();
-include "connect.php"; // Kết nối CSDL[cite: 3]
+include "connect.php"; // Kết nối CSDL[cite: 3, 19]
 
-// Kiểm tra quyền (chỉ cán bộ hoặc admin mới được xem thống kê)
+// Kiểm tra quyền (chỉ cán bộ hoặc admin mới được xem thống kê)[cite: 19]
 if (!isset($_SESSION['vai_tro']) || ($_SESSION['vai_tro'] != 'canbo' && $_SESSION['vai_tro'] != 'admin')) {
     echo "<script>alert('Bạn không có quyền truy cập trang này!'); window.location='login.php';</script>";
     exit();
 }
 
-// Lọc theo thời gian (ngay, tuan, thang, quy, nam) và địa bàn từ form gửi lên (GET)
+// Lọc theo thời gian (ngay, tuan, thang, quy, nam) và địa bàn từ form gửi lên (GET)[cite: 19]
 $filter_time = $_GET['time'] ?? 'thang';
 $tinh_filter = $_GET['tinh'] ?? '';
 $xa_filter = $_GET['xa'] ?? '';
 
-// Xây dựng điều kiện thời gian động bằng SQL
+// Xây dựng điều kiện thời gian động bằng SQL[cite: 19]
 $time_condition = "1=1";
 if ($filter_time == 'ngay') {
     $time_condition = "DATE(ngay_bao_cao) = CURDATE()";
@@ -27,7 +27,7 @@ if ($filter_time == 'ngay') {
     $time_condition = "YEAR(ngay_bao_cao) = YEAR(CURDATE())";
 }
 
-// Điều kiện lọc theo địa bàn
+// Điều kiện lọc theo địa bàn[cite: 19]
 $location_condition = "";
 $params = [];
 $types = "";
@@ -43,7 +43,7 @@ if (!empty($xa_filter)) {
     $types .= "s";
 }
 
-// 1. Lấy tổng số lượng theo trạng thái
+// 1. Lấy tổng số lượng theo trạng thái[cite: 19]
 $sql_status = "SELECT trang_thai, COUNT(*) as tong FROM phan_anh_hien_truong WHERE $time_condition $location_condition GROUP BY trang_thai";
 $stmt = $ketnoi->prepare($sql_status);
 if (!empty($params)) {
@@ -52,7 +52,7 @@ if (!empty($params)) {
 $stmt->execute();
 $result_status = $stmt->get_result();
 
-// 2. Lấy dữ liệu thống kê nhóm theo Xã (để phân chia khu vực)
+// 2. Lấy dữ liệu thống kê nhóm theo Xã (để phân chia khu vực)[cite: 19]
 $sql_xa = "SELECT xa, COUNT(*) as tong FROM phan_anh_hien_truong WHERE $time_condition $location_condition GROUP BY xa";
 $stmt_xa = $ketnoi->prepare($sql_xa);
 if (!empty($params)) {
@@ -87,7 +87,7 @@ $result_xa = $stmt_xa->get_result();
     <a href="demo.php" class="back-btn"><i class="fas fa-arrow-left"></i> Quay lại trang chủ</a>
     <h2><i class="fas fa-chart-bar"></i> Báo cáo Thống kê Phản ánh Hiện trường</h2>
     
-    <!-- Thanh tùy chọn lọc thời gian và địa bàn -->
+    <!-- Thanh tùy chọn lọc thời gian và địa bàn[cite: 19] -->
     <form method="GET" class="filter-form">
         <div class="form-group">
             <label><strong>Thời gian:</strong></label>
@@ -127,7 +127,7 @@ $result_xa = $stmt_xa->get_result();
                 <th>Số lượng phản ánh</th>
             </tr>
             <?php while ($row = $result_status->fetch_assoc()): 
-                // Quy đổi mã trạng thái sang tên tiếng Việt hiển thị đẹp mắt
+                // Quy đổi mã trạng thái sang tên tiếng Việt hiển thị đẹp mắt[cite: 19]
                 $maTrangThai = trim($row['trang_thai']);
                 if ($maTrangThai == 'dang_xuly') {
                     $tenTrangThai = 'Đang xử lý';
@@ -160,21 +160,21 @@ $result_xa = $stmt_xa->get_result();
             <?php if ($result_xa->num_rows > 0): ?>
                 <?php while ($row_xa = $result_xa->fetch_assoc()): ?>
                 <tr>
-                    <td><?= htmlspecialchars($row_xa['xa'] ?? 'Chưa cập nhật'); ?></td>
-                    <td><strong><?= $row_xa['tong']; ?></strong></td>
+                    <td><?= htmlspecialchars($row_xa['xa'] ?? 'Chưa cập nhật'); ?>[cite: 19]</td>
+                    <td><strong><?= $row_xa['tong']; ?></strong>[cite: 19]</td>
                 </tr>
                 <?php endwhile; ?>
             <?php else: ?>
-                <tr><td colspan="2" style="text-align: center; color: #64748b;">Không có dữ liệu theo khu vực này.</td></tr>
+                <tr><td colspan="2" style="text-align: center; color: #64748b;">Không có dữ liệu theo khu vực này.[cite: 19]</td></tr>
             <?php endif; ?>
         </table>
     </div>
 </div>
 
 <script>
-    const apiHost = "https://provinces.open-api.vn/api/";
+    const apiHost = "https://provinces.open-api.vn/api/";[cite: 19]
     
-    // Load danh sách tỉnh cho trang thống kê
+    // Load danh sách tỉnh cho trang thống kê[cite: 19]
     fetch(apiHost + "?depth=1")
         .then(res => res.json())
         .then(data => {
@@ -183,18 +183,18 @@ $result_xa = $stmt_xa->get_result();
                 let selected = (p.name === "<?= $tinh_filter ?>") ? "selected" : "";
                 select.innerHTML += `<option value="${p.name}" ${selected}>${p.name}</option>`;
             });
-            // Nếu đã chọn tỉnh trước đó thì load luôn danh sách xã tương ứng
+            // Nếu đã chọn tỉnh trước đó thì load luôn danh sách xã tương ứng[cite: 19]
             if(select.value) loadFilterWards();
         });
 
     function loadFilterWards() {
         let provinceName = document.getElementById('filter_province').value;
         let wardSelect = document.getElementById('filter_ward');
-        wardSelect.innerHTML = '<option value="">-- Tất cả Phường/Xã --</option>';
+        wardSelect.innerHTML = '<option value="">-- Tất cả Phường/Xã --</option>';[cite: 19]
         
         if(!provinceName) return;
 
-        // Tìm code của tỉnh dựa vào tên để gọi API lấy huyện/xã
+        // Tìm code của tỉnh dựa vào tên để gọi API lấy huyện/xã[cite: 19]
         fetch(apiHost + "?depth=2")
             .then(res => res.json())
             .then(provinces => {
@@ -213,6 +213,21 @@ $result_xa = $stmt_xa->get_result();
                 }
             });
     }
+</script>
+
+<!-- Nhúng Pusher JavaScript SDK để nhận real-time -->
+<script src="https://js.pusher.com/8.2.0/pusher.min.js"></script>
+<script>
+    var pusher = new Pusher('75402e0c772476a902d9', {
+        cluster: 'ap1'
+    });
+
+    var channel = pusher.subscribe('phan-anh-channel');
+    channel.bind('status-updated', function(data) {
+        console.log('Trạng thái thay đổi, đang làm mới trang thống kê...', data);
+        // Tự động tải lại trang khi có cập nhật trạng thái từ trang quản lý
+        location.reload();
+    });
 </script>
 
 </body>

@@ -122,4 +122,23 @@ if ($ketnoi->query($sql) === TRUE) {
 } else {
     echo "<p style='color: red;'>Lỗi: " . $ketnoi->error . "</p>";
 }
+
+// 8. Bảng video tuyên truyền
+$sql = "CREATE TABLE IF NOT EXISTS video_tuyen_truyen (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    tieu_de VARCHAR(255) NOT NULL,
+    duong_dan_file VARCHAR(255) NOT NULL,
+    ngay_dang TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+
+if ($ketnoi->query($sql) === TRUE) {
+    echo "Đã tạo/cập nhật bảng `video_tuyen_truyen` thành công.<br>";
+} else {
+    echo "Lỗi tạo bảng video_tuyen_truyen: " . $ketnoi->error . "<br>";
+}
+
+
+
+
+
 ?>
